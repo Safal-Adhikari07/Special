@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Will you be my Valentine?</title>
+    <style>
+        :root{
+            --bg:#fff7fb;
+            --accent:#e74c3c;
+            --muted:#444;
+        }
+        html,body{height:100%;margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,"Helvetica Neue",Arial;color:var(--muted);background:linear-gradient(180deg,#fff 0%,#ffeef2 100%);}
+        .center {
+            height:100%;
+            display:flex;
+            align-items:center;
+            justify-content:center;
+            flex-direction:column;
+            gap:20px;
+            text-align:center;
+            padding:24px;
+            box-sizing:border-box;
+        }
+
+        h1{
+            margin:0;
+            font-size:clamp(20px,4vw,36px);
+            letter-spacing:0.5px;
+        }
+
+        .btns {
+            display:flex;
+            gap:16px;
+            align-items:center;
+            justify-content:center;
+            position:relative;
+        }
+
+        button {
+            border:0;
+            padding:12px 18px;
+            font-size:16px;
+            border-radius:8px;
+            cursor:pointer;
+            box-shadow:0 6px 18px rgba(0,0,0,0.08);
+            transition:transform .15s ease,box-shadow .15s ease,background .15s ease;
+            user-select:none;
+        }
+        button:active{transform:translateY(2px)}
+        #yesBtn {
+            background:var(--accent);
+            color:#fff;
+        }
+        #noBtn {
+            background:#fff;
+            color:var(--muted);
+            border:1px solid rgba(0,0,0,0.06);
+        }
+
+        /* floating effect applied after first No click */
+        .floating {
+            animation: floatY 3s ease-in-out infinite;
+        }
+        @keyframes floatY {
+            0%{ transform: translateY(0); }
+            50%{ transform: translateY(-8px); }
+            100%{ transform: translateY(0); }
+        }
+
+        /* heart overlay */
+        .overlay {
+            position:fixed;
+            inset:0;
+            display:flex;
+            align-items:center;
+            justify-content:center;
+            background:rgba(0,0,0,0.18);
+            backdrop-filter: blur(6px);
+            opacity:0;
+            pointer-events:none;
+            transition:opacity .3s ease;
+        }
+        .overlay.show {
+            opacity:1;
+            pointer-events:auto;
+        }
+        .card {
+            background:linear-gradient(180deg,#fff 0%, #ffeef2 100%);
+            padding:28px;
+            border-radius:22px;
+            box-shadow:0 20px 60px rgba(231,76,60,0.18);
+            display:flex;
+            align-items:center;
+            gap:20px;
+            flex-direction:column;
+            transform:translateY(6px);
+            animation:pop .45s cubic-bezier(.2,.9,.3,1);
+        }
+        @keyframes pop { from{transform:translateY(18px) scale(.98);opacity:0} to{transform:translateY(0) scale(1);opacity:1} }
+
+        .heart-svg {
+            width:220px;
+            height:220px;
+            display:block;
+            filter:drop-shadow(0 10px 30px rgba(231,76,60,0.25));
+            animation:pulse 1.2s infinite ease-in-out;
+        }
+        @keyframes pulse {
+            0%{ transform:scale(1) }
+            50%{ transform:scale(1.06) }
+            100%{ transform:scale(1) }
+        }
+
+       
+
+        /* small screens adjustments */
+        @media (max-width:480px){
+            .card{ padding:18px; border-radius:14px }
+            .heart-svg{ width:160px; height:160px }
+            button{ padding:10px 14px }
+        }
+    </style>
+</head>
+<body>
+    <main class="center" id="main">
+        <h1>Will you be my Valentine?</h1>
+        <div class="btns" id="btns">
+            <button id="yesBtn" type="button">Yes</button>
+            <button id="noBtn" type="button">No</button>
+        </div>
+    </main>
+
+    <div class="overlay" id="overlay" aria-hidden="true">
+        <div class="card" role="dialog" aria-label="Valentine heart">
+            <!-- SVG heart -->
+            <svg class="heart-svg" viewBox="0 0 32 29.6" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+                <path d="M23.6,0c-2.9,0-5.4,1.6-6.6,4C15.8,1.6,13.3,0,10.4,0C4.6,0,0,4.6,0,10.4c0,7.1,9.7,13.1,15.2,18.5c0.5,0.5,1.2,0.8,1.9,0.8 c0.7,0,1.4-0.3,1.9-0.8C22.3,23.5,32,17.5,32,10.4C32,4.6,27.4,0,21.6,0z" fill="#e74c3c"/>
+                <animateTransform attributeName="transform" attributeType="XML" type="scale" values="1;1.04;1" dur="1.2s" repeatCount="indefinite"/>
+            </svg>
+            <p class="message">
+                 Happy Valentine's Day Love❤️</p>
+        </div>
+    </div>
+
+    <script>
+        // Core behavior:
+        // - Clicking "No" moves the No button to a random position and, after the first click,
+        //   it will "float" and move to a new random position on every subsequent click anywhere.
+        // - Clicking "Yes" shows the full red heart overlay.
+
+        (function(){
+            const yesBtn = document.getElementById('yesBtn');
+            const noBtn = document.getElementById('noBtn');
+            const overlay = document.getElementById('overlay');
+            const btnsWrap = document.getElementById('btns');
+            let floatingEnabled = false;
+
+            // Utility: move element to a random position within the viewport safe area
+            function moveToRandom(el) {
+                const pad = 12; // safe padding from edges
+                const vw = Math.max(document.documentElement.clientWidth || 0, window.innerWidth || 0);
+                const vh = Math.max(document.documentElement.clientHeight || 0, window.innerHeight || 0);
+                const rect = el.getBoundingClientRect();
+                const w = rect.width;
+                const h = rect.height;
+
+                const maxX = Math.max(pad, vw - w - pad);
+                const maxY = Math.max(pad, vh - h - pad);
+
+                const x = Math.floor(Math.random() * (maxX - pad + 1)) + pad;
+                const y = Math.floor(Math.random() * (maxY - pad + 1)) + pad;
+
+                // switch to fixed positioning so it floats above layout
+                el.style.position = 'fixed';
+                el.style.left = x + 'px';
+                el.style.top = y + 'px';
+                el.style.zIndex = 9999;
+            }
+
+            // No button click handler
+            noBtn.addEventListener('click', function noHandler(e){
+                e.stopPropagation(); // avoid triggering document click that would move it twice
+                moveToRandom(noBtn);
+
+                if (!floatingEnabled) {
+                    floatingEnabled = true;
+                    noBtn.classList.add('floating');
+                    // Start listening to document clicks to keep moving the "No" button on every click
+                    document.addEventListener('click', onDocumentClick);
+                }
+            });
+
+            function onDocumentClick(){
+                // Move the No button each document click when activated.
+                // Small delay gives a more playful feel and avoids instantaneous jumps for the click that triggered it.
+                setTimeout(() => moveToRandom(noBtn), 80);
+            }
+
+            // Yes button shows the heart overlay
+            yesBtn.addEventListener('click', function(){
+                // hide main content lightly
+                document.getElementById('main').style.filter = 'blur(2px) brightness(.98)';
+                overlay.classList.add('show');
+                overlay.setAttribute('aria-hidden','false');
+            });
+
+            // Close overlay on click (optional): clicking overlay hides it
+            overlay.addEventListener('click', function(){
+                overlay.classList.remove('show');
+                overlay.setAttribute('aria-hidden','true');
+                document.getElementById('main').style.filter = '';
+            });
+
+            // Ensure noBtn remains reachable on window resize
+            window.addEventListener('resize', function(){
+                if (noBtn.style.position === 'fixed') {
+                    // keep it within bounds
+                    const rect = noBtn.getBoundingClientRect();
+                    const vw = window.innerWidth, vh = window.innerHeight;
+                    let left = rect.left, top = rect.top;
+                    if (left + rect.width > vw - 10) left = Math.max(10, vw - rect.width - 10);
+                    if (top + rect.height > vh - 10) top = Math.max(10, vh - rect.height - 10);
+                    noBtn.style.left = left + 'px';
+                    noBtn.style.top = top + 'px';
+                }
+            });
+        })();
+    </script>
+</body>
+</html></svg></div></main>
